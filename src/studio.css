@@ -870,15 +870,21 @@ body.is-fullscreen.screensaver-idle .fs-hint-pill { opacity: 0; pointer-events: 
   color: #ffffff;
 }
 
-/* Compact Potebo iframe ?embed=1 mode */
+/* Compact Potebo iframe ?embed=1 mode & narrow EN layout */
 body.is-embed .brand-pill {
   display: none;
 }
 
-@media (max-width: 1320px) {
-  body.is-embed .chip-sub {
+@media (max-width: 1580px) {
+  .chip-sub {
     display: none;
   }
+  .brand-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 1320px) {
   body.is-embed .top-hud {
     top: 8px;
     left: 10px;
