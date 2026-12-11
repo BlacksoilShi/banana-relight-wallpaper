@@ -36,6 +36,7 @@ uniform vec2  uResolution;
 uniform vec2  uTexSize;
 uniform int   uFitMode;       // 0: cover, 1: contain
 uniform float uOverscan;      // 1.00 .. 1.20
+uniform float uFocalX;        // -0.25 .. 0.25
 uniform float uFocalY;        // -0.25 .. 0.25
 uniform vec2  uTilt;          // Normalized tangent view tilt
 uniform vec3  uLightPos;      // Spotlight position in normalized screen space
@@ -58,7 +59,9 @@ uniform float uBinarySteps;   // 3 .. 6  (constant loop bound 6)
 uniform float uShadowSteps;   // 3 .. 8  (constant loop bound 8)
 uniform int   uClockMode;     // 0: off, 1: depth-occluded, 2: top
 uniform float uClockScrim;    // 0.0 .. 1.0
-uniform int   uStyleMode;     // 0: pbr, 1: illustrated paper-cut/acrylic, 2: flat-parallax
+uniform int   uStyleMode;     // 0: pbr, 1: illustrated, 2: flat-parallax, 3: anime key-art
+uniform int   uParticleMode;  // 0: off, 1: sakura, 2: embers, 3: mana, 4: prism
+uniform float uParticleDensity; // 0.0 .. 1.5
 
 vec2 qUv(vec2 uv, vec2 q) {
   vec2 pad = 2.0 / max(uTexSize * 0.5, vec2(64.0));
@@ -182,6 +185,79 @@ float cosmosSparkle(vec2 uv, vec2 tilt, float mask, vec2 aspectNorm) {
   return stars * mix(1.0, 0.48, mask);
 }
 
+vec3 volumetricShafts(vec2 uv, vec2 tilt, float time, vec3 tint) {
+  float diag = dot(uv, vec2(0.76, -0.64));
+  float s1 = pow(0.5 + 0.5 * sin(diag * 11.0 + tilt.x * 2.2 + time * 0.25), 3.0);
+  float s2 = pow(0.5 + 0.5 * sin(diag * 19.0 - tilt.y * 1.8 - time * 0.18), 4.0);
+  float falloff = smoothstep(1.15, 0.05, uv.y) * 0.75 + 0.25;
+  return tint * (s1 * 0.55 + s2 * 0.38) * falloff;
+}
+
+vec4 evalParticles(vec2 uv, vec2 tilt, float time, int mode, float density, float depthLayer, vec2 aspectNorm) {
+  if (mode == 0 || density <= 0.01) return vec4(0.0);
+  vec2 isoUv = uv / max(aspectNorm, vec2(0.35));
+  float pScale = (depthLayer > 0.5) ? -0.14 : 0.035;
+  vec2 scroll = vec2(0.0);
+  if (mode == 1) scroll = vec2(-0.045, 0.065) * time;
+  else if (mode == 2) scroll = vec2(0.015, -0.095) * time;
+  else if (mode == 3) scroll = vec2(-0.018, 0.032) * time;
+  else scroll = vec2(0.01, -0.025) * time;
+
+  vec3 accCol = vec3(0.0);
+  float accA = 0.0;
+  float thresh = clamp(0.92 - clamp(density, 0.0, 1.5) * 0.16, 0.62, 0.96);
+
+  for (int layer = 0; layer < 2; layer++) {
+    float fl = float(layer);
+    float gridScale = mix(8.5, 13.5, fl) * mix(1.0, 0.62, depthLayer);
+    vec2 drift = scroll * (0.75 + 0.45 * fl) * mix(0.65, 1.45, depthLayer);
+    vec2 sway = vec2(sin(time * (0.7 + fl * 0.35) + isoUv.y * 2.4), cos(time * 0.55 + isoUv.x * 2.0)) * 0.018;
+    vec2 g = (isoUv + tilt * pScale * (1.0 + fl * 0.35) + drift + sway) * gridScale;
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    float rnd = hash21(id + fl * 31.7 + depthLayer * 73.1);
+    if (rnd > thresh) {
+      vec2 off = (vec2(hash21(id * 1.9 + 5.1), hash21(id * 2.7 + 11.3)) - 0.5) * 0.48;
+      vec2 p = f - off;
+      float pulse = 0.65 + 0.35 * sin(time * (1.8 + rnd * 3.0) + rnd * 28.0);
+      float shape = 0.0;
+      vec3 pCol = vec3(1.0);
+
+      if (mode == 1) {
+        float ang = rnd * 6.283 + time * (0.9 + rnd);
+        float ca = cos(ang), sa = sin(ang);
+        vec2 rp = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
+        float d = length(vec2(rp.x * 1.0, rp.y * 1.9));
+        float rad = mix(0.09, 0.16, depthLayer);
+        shape = smoothstep(rad, rad * 0.25, d) * pulse;
+        pCol = mix(vec3(1.0, 0.72, 0.84), vec3(1.0, 0.94, 0.97), fract(rnd * 13.7));
+      } else if (mode == 2) {
+        vec2 ep = vec2(p.x * 1.35, p.y * 0.78);
+        float d = length(ep);
+        float rad = mix(0.11, 0.19, depthLayer);
+        shape = exp(-d * d / (rad * rad * 0.36)) * (0.5 + 0.5 * pulse);
+        pCol = mix(vec3(1.0, 0.46, 0.12), vec3(1.0, 0.90, 0.55), clamp(shape * 1.15, 0.0, 1.0));
+      } else if (mode == 3) {
+        float d = length(p);
+        float rad = mix(0.12, 0.21, depthLayer);
+        shape = smoothstep(rad, 0.0, d) * (0.45 + 0.55 * pulse);
+        pCol = mix(vec3(0.55, 0.92, 1.0), vec3(1.0, 0.95, 0.78), fract(rnd * 9.3));
+      } else {
+        float d = length(p);
+        float crossF = exp(-abs(p.x) * 20.0) * exp(-abs(p.y) * 5.0)
+                     + exp(-abs(p.y) * 20.0) * exp(-abs(p.x) * 5.0);
+        shape = (smoothstep(0.14, 0.0, d) + crossF * 0.65) * pulse;
+        pCol = holoSpectrum(rnd + time * 0.12 + tilt.x * 0.5);
+      }
+
+      float fade = (depthLayer > 0.5) ? 0.58 : 0.78;
+      accCol += pCol * shape * fade;
+      accA = max(accA, clamp(shape * fade, 0.0, 1.0));
+    }
+  }
+  return vec4(accCol, clamp(accA, 0.0, 1.0));
+}
+
 vec4 composeClock(vec3 baseColor, float hitDepth, float mask) {
   if (uClockMode == 0) return vec4(baseColor, 1.0);
   vec2 clockUv = vUv + vec2(uTilt.x, -uTilt.y) * 0.008;
@@ -225,13 +301,13 @@ void main() {
     vec2 coverScale = viewAspect > texAspect
       ? vec2(1.0, texAspect / viewAspect)
       : vec2(viewAspect / texAspect, 1.0);
-    vec2 shifted = (vUv - 0.5) * (coverScale / max(uOverscan, 1.0)) + vec2(0.5, 0.5 + uFocalY);
+    vec2 shifted = (vUv - 0.5) * (coverScale / max(uOverscan, 1.0)) + vec2(0.5 + uFocalX, 0.5 + uFocalY);
     baseUv = clamp(shifted, vec2(0.001), vec2(0.999));
   } else {
     vec2 containScale = viewAspect > texAspect
       ? vec2(viewAspect / texAspect, 1.0)
       : vec2(1.0, texAspect / viewAspect);
-    vec2 rawUv = (vUv - 0.5) * containScale + vec2(0.5, 0.5 + uFocalY);
+    vec2 rawUv = (vUv - 0.5) * containScale + vec2(0.5 + uFocalX, 0.5 + uFocalY);
     float bx = step(0.0, rawUv.x) * step(rawUv.x, 1.0);
     float by = step(0.0, rawUv.y) * step(rawUv.y, 1.0);
     inBounds = bx * by;
@@ -358,6 +434,45 @@ void main() {
 
     litColor = min(litColor, vec3(1.15));
     litColor = litColor / (1.0 + max(litColor - 0.92, 0.0) * 0.65);
+  } else if (uStyleMode == 3) {
+    // Anime Key-Art Face-Safe Shader: matte luminous skin, crisp metal/weapon glints & rim halos
+    float isWarmSkin = smoothstep(0.01, 0.09, albedo.r - albedo.g)
+                     * smoothstep(-0.02, 0.08, albedo.g - albedo.b * 0.84)
+                     * smoothstep(0.36, 0.56, luma)
+                     * (1.0 - smoothstep(0.34, 0.62, sat));
+    float smoothPlane = smoothstep(0.66, 0.92, rawN.z);
+    float specGuard = 1.0 - isWarmSkin * (0.58 + 0.34 * smoothPlane);
+
+    float animeDiff = 0.76 + 0.28 * wrapDiff * atten * spotBeam * uLightPower;
+    float cutShadow = mix(1.0, shadow, 0.48);
+    vec3 coolShadow = mix(vec3(0.75, 0.80, 0.93), vec3(1.0), cutShadow);
+
+    float animeSpec = (specBroad * 0.42 + specSharp * 0.62) * specGuard * (0.28 + 0.72 * uMetallic);
+    vec3 metalSpec = specTint * uLightColor * animeSpec * NdotL * shadow * atten * uLightPower;
+
+    float rimPow = pow(1.0 - max(dot(N, V), 0.0), 3.15);
+    vec3 rimGlow = uRimColor * rimPow * (0.32 + 0.68 * rimAlign) * (0.28 + 0.72 * mask) * uLightPower * 0.62;
+    vec3 shafts = volumetricShafts(vUv, uTilt, uTime, mix(uLightColor, uRimColor, 0.5))
+                * (1.0 - mask * 0.75) * (1.0 - hitDepth * 0.55) * 0.14 * uLightPower;
+
+    litColor = albedo * mix(vec3(1.0), uLightColor, 0.28) * animeDiff * coolShadow
+             + metalSpec + rimGlow + shafts;
+
+    if (uFoil > 0.001 && uFoilMode != 3) {
+      float diag = dot(pomUv, vec2(0.72, 0.69));
+      float phase = diag * 1.55 + dot(N.xy, vec2(0.75, -0.55)) + uTilt.x * 1.4 - uTilt.y * 1.1;
+      vec3 opal = holoSpectrum(phase);
+      float sweep = exp(-pow((diag - 0.50 + uTilt.x * 0.38 - uTilt.y * 0.28), 2.0) * 22.0);
+      float stars = cosmosSparkle(pomUv, uTilt, mask * 0.60, aspectNorm);
+      float zone = mix(0.18, 0.92, clamp((1.0 - mask * 0.72) + sweep * specGuard * 0.55, 0.0, 1.0));
+      vec3 holoCol = (uFoilMode == 2)
+        ? mix(vec3(1.0, 0.78, 0.32), vec3(1.0, 0.95, 0.74), sweep) * (sweep * 0.42 + stars * 0.72)
+        : opal * sweep * 0.38 * zone + mix(vec3(1.0), opal, 0.45) * stars * 0.95 * specGuard;
+      litColor += holoCol * (uFoil * 0.58);
+    }
+
+    litColor = min(litColor, vec3(1.18));
+    litColor = litColor / (1.0 + max(litColor - 0.94, 0.0) * 0.55);
   } else {
     vec3 keyDiff = uLightColor * wrapDiff * shadow * atten * spotBeam * uLightPower;
     litColor = albedo * (uAmbient + keyDiff * 0.86) + specular * atten * uLightPower * 0.72 + rimLight;
@@ -404,6 +519,9 @@ void main() {
     litColor = mix(albedo * 0.25 + litColor * 0.75, litColor, 0.82);
   }
 
+  vec4 bgP = evalParticles(pomUv, uTilt, uTime, uParticleMode, uParticleDensity, 0.0, aspectNorm);
+  litColor += bgP.rgb * (1.0 - mask * 0.80) * 0.85;
+
   vec3 flat2D = sampleAlbedo(baseUv);
   float diagCoord = vUv.x * 0.55 + (1.0 - vUv.y) * 0.45;
   float waveEdge = smoothstep(uWavePos - 0.14, uWavePos + 0.02, diagCoord);
@@ -416,7 +534,11 @@ void main() {
   finalColor += mix(vec3(0.45, 0.92, 1.0), vec3(1.0, 0.88, 0.55), 0.45) * scanGlow * 0.95;
   finalColor = clamp(finalColor, 0.0, 1.0);
 
-  gl_FragColor = composeClock(finalColor, hitDepth, mask);
+  vec4 outCol = composeClock(finalColor, hitDepth, mask);
+  vec2 viewAspectNorm = vec2(1.0 / sqrt(viewAspect), sqrt(viewAspect));
+  vec4 fgP = evalParticles(vUv, uTilt, uTime, uParticleMode, uParticleDensity, 1.0, viewAspectNorm);
+  vec3 withFg = mix(outCol.rgb, clamp(outCol.rgb + fgP.rgb, 0.0, 1.0), fgP.a * rev * 0.72);
+  gl_FragColor = vec4(clamp(withFg, 0.0, 1.0), 1.0);
 }
 `;
 
@@ -424,7 +546,9 @@ const FOIL_MAP = { prism: 0, cosmos: 1, gold: 2, pbr: 3 };
 const DEBUG_MAP = { final: 0, albedo: 1, depth: 2, normal: 3, mask: 4, quad: 5, clay: 6 };
 const FIT_MAP = { cover: 0, contain: 1 };
 const CLOCK_MODE_MAP = { off: 0, depth: 1, top: 2, auto: 3 };
-const STYLE_MODE_MAP = { pbr: 0, illustrated: 1, 'flat-parallax': 2 };
+const STYLE_MODE_MAP = { pbr: 0, illustrated: 1, 'flat-parallax': 2, anime: 3 };
+const PARTICLE_MODE_MAP = { off: 0, sakura: 1, embers: 2, mana: 3, prism: 4 };
+const CLOCK_STYLE_MAP = { modern: 0, editorial: 1, cyber: 2 };
 const QUALITY_TIERS = {
   high: { pomSteps: 28, binarySteps: 6, shadowSteps: 8, maxDpr: 2.0, targetFps: 60 },
   balanced: { pomSteps: 16, binarySteps: 4, shadowSteps: 5, maxDpr: 1.5, targetFps: 60 },
@@ -567,11 +691,11 @@ function browserAntiTearProcess(img) {
 
 export class RelightWallpaperElement extends HTMLElement {
   static observedAttributes = [
-    'src', 'src-portrait', 'fit', 'overscan', 'focal-y', 'depth', 'normal-scale',
+    'src', 'src-portrait', 'fit', 'overscan', 'focal-x', 'focal-y', 'depth', 'normal-scale',
     'light-intensity', 'light-color', 'rim-color', 'ambient', 'metallic',
     'shadow', 'foil', 'foil-mode', 'tilt-max', 'motion-mode', 'quality',
-    'clock-mode', 'clock-layout', 'clock-scrim', 'clock-time', 'clock-date',
-    'style-mode', 'light-schedule', 'day-hour',
+    'clock-mode', 'clock-layout', 'clock-scrim', 'clock-style', 'clock-time', 'clock-date',
+    'style-mode', 'particle-mode', 'particle-density', 'light-schedule', 'day-hour',
     'reveal', 'debug-mode', 'auto-smooth', 'gyro', 'interactive'
   ];
 
@@ -609,6 +733,7 @@ export class RelightWallpaperElement extends HTMLElement {
     this._state = {
       fit: 'cover',
       overscan: 1.06,
+      focalX: 0.0,
       focalY: 0.0,
       depth: 0.048,
       normalScale: 1.28,
@@ -626,7 +751,10 @@ export class RelightWallpaperElement extends HTMLElement {
       clockMode: 'depth',       // 'depth' | 'top' | 'off' | 'auto'
       clockLayout: 'auto',      // 'auto' | 'lockscreen' | 'center' | 'corner'
       clockScrim: 0.32,
-      styleMode: 'pbr',         // 'pbr' | 'illustrated' | 'flat-parallax'
+      clockStyle: 'modern',     // 'modern' | 'editorial' | 'cyber'
+      styleMode: 'pbr',         // 'pbr' | 'illustrated' | 'flat-parallax' | 'anime'
+      particleMode: 'off',      // 'off' | 'sakura' | 'embers' | 'mana' | 'prism'
+      particleDensity: 0.85,
       lightSchedule: 'preset',  // 'preset' | 'realtime' | 'manual-hour'
       dayHour: 18.0,
       reveal: 1.0,
@@ -706,6 +834,7 @@ export class RelightWallpaperElement extends HTMLElement {
       case 'src-portrait': this._sources.portrait = val || ''; break;
       case 'fit': s.fit = val === 'contain' ? 'contain' : 'cover'; break;
       case 'overscan': s.overscan = Math.max(1.0, Math.min(1.25, num(1.06))); break;
+      case 'focal-x': s.focalX = Math.max(-0.25, Math.min(0.25, num(0.0))); break;
       case 'focal-y': s.focalY = Math.max(-0.25, Math.min(0.25, num(0.0))); break;
       case 'depth': s.depth = num(0.048); break;
       case 'normal-scale': s.normalScale = num(1.28); break;
@@ -736,6 +865,10 @@ export class RelightWallpaperElement extends HTMLElement {
         this._lastClockKey = '';
         break;
       case 'clock-scrim': s.clockScrim = Math.max(0, Math.min(1, num(0.32))); break;
+      case 'clock-style':
+        s.clockStyle = val && val in CLOCK_STYLE_MAP ? val : 'modern';
+        this._lastClockKey = '';
+        break;
       case 'clock-time':
         this._clockOverride = val
           ? { timeStr: String(val), dateStr: this.getAttribute('clock-date') || this._clockOverride?.dateStr || '' }
@@ -752,6 +885,8 @@ export class RelightWallpaperElement extends HTMLElement {
         }
         break;
       case 'style-mode': s.styleMode = val && val in STYLE_MODE_MAP ? val : 'pbr'; break;
+      case 'particle-mode': s.particleMode = val && val in PARTICLE_MODE_MAP ? val : 'off'; break;
+      case 'particle-density': s.particleDensity = Math.max(0, Math.min(1.5, num(0.85))); break;
       case 'light-schedule':
         s.lightSchedule = val === 'realtime' || val === 'manual-hour' ? val : 'preset';
         break;
@@ -773,6 +908,7 @@ export class RelightWallpaperElement extends HTMLElement {
     const s = this._state;
     if ('fit' in patch) s.fit = patch.fit === 'contain' ? 'contain' : 'cover';
     if ('overscan' in patch) s.overscan = Math.max(1.0, Math.min(1.25, Number(patch.overscan)));
+    if ('focalX' in patch) s.focalX = Math.max(-0.25, Math.min(0.25, Number(patch.focalX)));
     if ('focalY' in patch) s.focalY = Math.max(-0.25, Math.min(0.25, Number(patch.focalY)));
     if ('depth' in patch) s.depth = Number(patch.depth);
     if ('normalScale' in patch) s.normalScale = Number(patch.normalScale);
@@ -793,7 +929,10 @@ export class RelightWallpaperElement extends HTMLElement {
     if ('clockMode' in patch) { s.clockMode = patch.clockMode in CLOCK_MODE_MAP ? patch.clockMode : 'depth'; this._lastClockKey = ''; }
     if ('clockLayout' in patch) { s.clockLayout = patch.clockLayout || 'auto'; this._lastClockKey = ''; }
     if ('clockScrim' in patch) s.clockScrim = Math.max(0, Math.min(1, Number(patch.clockScrim)));
+    if ('clockStyle' in patch) { s.clockStyle = patch.clockStyle in CLOCK_STYLE_MAP ? patch.clockStyle : 'modern'; this._lastClockKey = ''; }
     if ('styleMode' in patch) s.styleMode = patch.styleMode in STYLE_MODE_MAP ? patch.styleMode : 'pbr';
+    if ('particleMode' in patch) s.particleMode = patch.particleMode in PARTICLE_MODE_MAP ? patch.particleMode : 'off';
+    if ('particleDensity' in patch) s.particleDensity = Math.max(0, Math.min(1.5, Number(patch.particleDensity)));
     if ('lightSchedule' in patch) s.lightSchedule = patch.lightSchedule || 'preset';
     if ('dayHour' in patch) s.dayHour = Math.max(0, Math.min(24, Number(patch.dayHour)));
     if ('reveal' in patch) { s.reveal = Number(patch.reveal); s.wavePos = 2.0; }
@@ -1020,11 +1159,12 @@ export class RelightWallpaperElement extends HTMLElement {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
     const uNames = [
-      'uTex', 'uClockTex', 'uResolution', 'uTexSize', 'uFitMode', 'uOverscan', 'uFocalY',
+      'uTex', 'uClockTex', 'uResolution', 'uTexSize', 'uFitMode', 'uOverscan', 'uFocalX', 'uFocalY',
       'uTilt', 'uLightPos', 'uLightColor', 'uRimColor',
       'uDepth', 'uNormalScale', 'uLightPower', 'uAmbient', 'uMetallic',
       'uShadowStr', 'uFoil', 'uFoilMode', 'uReveal', 'uWavePos', 'uTime', 'uDebugMode',
-      'uPomSteps', 'uBinarySteps', 'uShadowSteps', 'uClockMode', 'uClockScrim', 'uStyleMode'
+      'uPomSteps', 'uBinarySteps', 'uShadowSteps', 'uClockMode', 'uClockScrim', 'uStyleMode',
+      'uParticleMode', 'uParticleDensity'
     ];
     this._u = {};
     for (const name of uNames) this._u[name] = gl.getUniformLocation(prog, name);
@@ -1085,7 +1225,8 @@ export class RelightWallpaperElement extends HTMLElement {
     const dateStr = (this._clockOverride && this._clockOverride.dateStr !== undefined)
       ? this._clockOverride.dateStr
       : now.toLocaleDateString(locale, { month: 'long', day: 'numeric', weekday: 'long' });
-    const key = `${timeStr}|${dateStr}|${resolvedLayout}|${texW}x${texH}`;
+    const cStyle = this._state.clockStyle || 'modern';
+    const key = `${timeStr}|${dateStr}|${resolvedLayout}|${cStyle}|${texW}x${texH}`;
     if (key === this._lastClockKey) return;
     this._lastClockKey = key;
 
@@ -1097,57 +1238,70 @@ export class RelightWallpaperElement extends HTMLElement {
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(4, 8, 18, 0.45)';
 
+    const timeFontFamily = cStyle === 'editorial'
+      ? '"Songti SC", "Noto Serif CJK SC", Georgia, "Times New Roman", serif'
+      : cStyle === 'cyber'
+        ? '"SF Mono", "JetBrains Mono", Menlo, ui-monospace, monospace'
+        : '"SF Pro Rounded", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const dateFontFamily = cStyle === 'editorial'
+      ? '"PingFang SC", "Noto Serif SC", Georgia, sans-serif'
+      : cStyle === 'cyber'
+        ? '"SF Mono", ui-monospace, monospace'
+        : '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
+    const timeWeight = cStyle === 'editorial' ? 600 : 700;
+    const timeColor = cStyle === 'editorial' ? 'rgba(255, 250, 238, 0.97)' : 'rgba(255, 255, 255, 0.97)';
+
     if (resolvedLayout === 'lockscreen') {
       const dateY = texH * 0.135;
       const timeY = texH * 0.225;
       const dateSize = Math.round(texW * 0.040);
-      const timeSize = Math.round(texW * 0.225);
+      const timeSize = Math.round(texW * (cStyle === 'cyber' ? 0.205 : 0.225));
 
       ctx.textAlign = 'center';
       ctx.shadowBlur = Math.round(texW * 0.014);
       ctx.fillStyle = 'rgba(242, 246, 255, 0.90)';
-      ctx.font = `600 ${dateSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif`;
+      ctx.font = `600 ${dateSize}px ${dateFontFamily}`;
       ctx.fillText(dateStr, texW * 0.5, dateY);
 
       ctx.shadowBlur = Math.round(texW * 0.032);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
-      ctx.font = `700 ${timeSize}px "SF Pro Rounded", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.fillStyle = timeColor;
+      ctx.font = `${timeWeight} ${timeSize}px ${timeFontFamily}`;
       ctx.fillText(timeStr, texW * 0.5, timeY);
     } else if (resolvedLayout === 'center') {
       const base = Math.min(texW, texH);
       const dateSize = Math.round(base * 0.032);
-      const timeSize = Math.round(base * 0.175);
+      const timeSize = Math.round(base * (cStyle === 'cyber' ? 0.160 : 0.175));
       const timeY = texH * 0.30;
       const dateY = timeY + timeSize * 0.62;
 
       ctx.textAlign = 'center';
       ctx.shadowBlur = Math.round(base * 0.025);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-      ctx.font = `600 ${timeSize}px "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.fillStyle = timeColor;
+      ctx.font = `${timeWeight} ${timeSize}px ${timeFontFamily}`;
       ctx.fillText(timeStr, texW * 0.5, timeY);
 
       ctx.shadowBlur = Math.round(base * 0.012);
       ctx.fillStyle = 'rgba(232, 240, 255, 0.85)';
-      ctx.font = `500 ${dateSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.font = `500 ${dateSize}px ${dateFontFamily}`;
       ctx.fillText(dateStr, texW * 0.5, dateY);
     } else {
       // 'corner' minimalist desktop screensaver clock (lower-left)
       const base = Math.min(texW, texH);
       const padX = texW * 0.055;
-      const timeSize = Math.round(base * 0.145);
+      const timeSize = Math.round(base * (cStyle === 'cyber' ? 0.132 : 0.145));
       const dateSize = Math.round(base * 0.030);
       const timeY = texH * 0.81;
       const dateY = timeY + timeSize * 0.58;
 
       ctx.textAlign = 'left';
       ctx.shadowBlur = Math.round(base * 0.024);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-      ctx.font = `600 ${timeSize}px "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.fillStyle = timeColor;
+      ctx.font = `${timeWeight} ${timeSize}px ${timeFontFamily}`;
       ctx.fillText(timeStr, padX, timeY);
 
       ctx.shadowBlur = Math.round(base * 0.012);
       ctx.fillStyle = 'rgba(224, 236, 255, 0.84)';
-      ctx.font = `500 ${dateSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.font = `500 ${dateSize}px ${dateFontFamily}`;
       ctx.fillText(dateStr, padX + 4, dateY);
     }
 
@@ -1334,8 +1488,8 @@ export class RelightWallpaperElement extends HTMLElement {
     // Autonomous cruise motion when idle for 2.5s
     const idleForMs = now - this._lastInteractMs;
     if (s.motionMode === 'cruise' && !this._drag.active && (!this._pointerActive || idleForMs > 2500)) {
-      const cruiseX = Math.sin(elapsed * 0.42) * 0.62 + Math.sin(elapsed * 0.19) * 0.22;
-      const cruiseY = Math.cos(elapsed * 0.31) * 0.46;
+      const cruiseX = Math.sin(elapsed * 0.38) * 0.58 + Math.sin(elapsed * 0.17) * 0.24;
+      const cruiseY = Math.cos(elapsed * 0.29) * 0.42 + Math.sin(elapsed * 0.13) * 0.14;
       this._tilt.targetX = cruiseX * s.tiltMax;
       this._tilt.targetY = cruiseY * s.tiltMax;
       if (!this._light.manual && s.lightSchedule === 'preset') {
@@ -1397,6 +1551,7 @@ export class RelightWallpaperElement extends HTMLElement {
     gl.uniform2f(u.uTexSize, this._texSize[0], this._texSize[1]);
     gl.uniform1i(u.uFitMode, FIT_MAP[s.fit] ?? 0);
     gl.uniform1f(u.uOverscan, s.overscan);
+    gl.uniform1f(u.uFocalX, s.focalX);
     gl.uniform1f(u.uFocalY, s.focalY);
     gl.uniform2f(u.uTilt, this._tilt.curX, this._tilt.curY);
     gl.uniform3f(u.uLightPos, this._light.x, this._light.y, this._light.z);
@@ -1424,6 +1579,8 @@ export class RelightWallpaperElement extends HTMLElement {
     gl.uniform1i(u.uClockMode, effClockMode);
     gl.uniform1f(u.uClockScrim, s.clockScrim);
     gl.uniform1i(u.uStyleMode, STYLE_MODE_MAP[s.styleMode] ?? 0);
+    gl.uniform1i(u.uParticleMode, PARTICLE_MODE_MAP[s.particleMode] ?? 0);
+    gl.uniform1f(u.uParticleDensity, s.particleDensity);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>AI 模型娘 · 裸眼 3D 物理打光屏保 &amp; 锁屏壁纸馆 | banana-relight-wallpaper</title>
+    <title>裸眼 3D 物理打光屏保 &amp; 景深锁屏馆 | banana-relight-wallpaper</title>
     <link rel="stylesheet" href="./src/studio.css" />
   </head>
   <body class="ratio-full">
@@ -15,7 +15,12 @@
           <span>BANANA RELIGHT WALLPAPER</span>
         </div>
 
-        <nav class="char-bar" id="charBar" aria-label="AI Model-Girl Selector"></nav>
+        <div class="collection-bar" id="collectionBar" role="group" aria-label="Wallpaper Collections">
+          <button class="col-btn active" data-col="anime-games" data-i18n="colAnime">🔥 热门动漫/游戏</button>
+          <button class="col-btn" data-col="model-girls" data-i18n="colModels">🤖 AI 模型娘</button>
+        </div>
+
+        <nav class="char-bar" id="charBar" aria-label="Character Selector"></nav>
       </div>
 
       <div class="hud-center">
@@ -68,28 +73,34 @@
 
         <relight-wallpaper
           id="wallpaper"
-          src="./assets/deepseek/desktop/gbuffer_2x2.png"
-          style-mode="illustrated"
+          src="./assets/wukong/desktop/gbuffer_2x2.png"
+          style-mode="anime"
           fit="cover"
           overscan="1.06"
+          focal-x="0"
           focal-y="0"
-          depth="0.048"
-          normal-scale="0.52"
-          light-intensity="1.05"
-          light-color="#f2f9ff"
-          rim-color="#5cd6ff"
-          metallic="0.24"
-          shadow="0.42"
+          depth="0.052"
+          normal-scale="0.78"
+          light-intensity="1.18"
+          light-color="#fff1d6"
+          rim-color="#ff9d3b"
+          metallic="0.68"
+          shadow="0.50"
           foil="0.56"
-          foil-mode="cosmos"
+          foil-mode="gold"
+          particle-mode="embers"
+          particle-density="0.90"
           motion-mode="cruise"
           quality="balanced"
           clock-mode="auto"
           clock-layout="auto"
+          clock-style="editorial"
           clock-scrim="0.30"
           light-schedule="preset"
           gyro
         ></relight-wallpaper>
+
+        <div class="slide-veil" id="slideVeil" aria-hidden="true"></div>
 
         <div class="stage-badge" id="stageBadge">
           <span id="stageStatsText">16:9 (960×540) · 60 FPS · BALANCED</span>
@@ -140,21 +151,32 @@
             <button class="seg-btn" data-val="center" data-i18n="optLayoutCenter">居中</button>
             <button class="seg-btn" data-val="corner" data-i18n="optLayoutCorner">角落</button>
           </div>
+          <div class="seg-row mt-6" id="clockStyleGroup">
+            <button class="seg-btn" data-val="modern" data-i18n="optClkModern">现代圆体</button>
+            <button class="seg-btn active" data-val="editorial" data-i18n="optClkEditorial">番剧衬线</button>
+            <button class="seg-btn" data-val="cyber" data-i18n="optClkCyber">赛博数显</button>
+          </div>
           <div class="slider-row mt-8">
             <div class="slider-top"><span data-i18n="lblScrim">时钟暗角可读性 (Scrim)</span><b id="valScrim">0.30</b></div>
             <input type="range" id="slScrim" min="0" max="1" step="0.02" value="0.30" />
           </div>
         </section>
 
-        <!-- Motion & Circadian Lighting -->
+        <!-- Motion, Slideshow & Circadian Lighting -->
         <section class="panel-sec">
           <div class="sec-head">
-            <span class="sec-title" data-i18n="secMotion">运动与天色光照</span>
+            <span class="sec-title" data-i18n="secMotion">运动、轮播与天色光照</span>
           </div>
           <div class="seg-row" id="motionGroup">
             <button class="seg-btn active" data-val="cruise" data-i18n="optCruise">自动巡光</button>
             <button class="seg-btn" data-val="interactive" data-i18n="optInteractive">仅跟随</button>
             <button class="seg-btn" data-val="still" data-i18n="optStill">静止</button>
+          </div>
+          <div class="seg-row mt-6" id="slideshowGroup">
+            <button class="seg-btn active" data-val="0" data-i18n="optSlideOff">轮播关闭</button>
+            <button class="seg-btn" data-val="15">15s</button>
+            <button class="seg-btn" data-val="30">30s</button>
+            <button class="seg-btn" data-val="60">60s</button>
           </div>
           <div class="seg-row mt-6" id="scheduleGroup">
             <button class="seg-btn active" data-val="preset" data-i18n="optSchedPreset">角色专属光</button>
@@ -198,15 +220,34 @@
           </div>
         </section>
 
+        <!-- Ambient 3D Depth Particles -->
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title" data-i18n="secParticles">3D 前后景粒子氛围</span>
+          </div>
+          <div class="seg-row" id="particleGroup">
+            <button class="seg-btn" data-val="off" data-i18n="optPOff">关闭</button>
+            <button class="seg-btn" data-val="sakura" data-i18n="optPSakura">落樱</button>
+            <button class="seg-btn active" data-val="embers" data-i18n="optPEmbers">金烬</button>
+            <button class="seg-btn" data-val="mana" data-i18n="optPMana">魔法星雪</button>
+            <button class="seg-btn" data-val="prism" data-i18n="optPPrism">幻彩星光</button>
+          </div>
+          <div class="slider-row mt-8">
+            <div class="slider-top"><span data-i18n="lblParticleDensity">粒子密度 (Density)</span><b id="valParticleDensity">0.90</b></div>
+            <input type="range" id="slParticleDensity" min="0" max="1.40" step="0.05" value="0.90" />
+          </div>
+        </section>
+
         <!-- Material & Framing -->
         <section class="panel-sec">
           <div class="sec-head">
-            <span class="sec-title" data-i18n="secMaterial">手绘渲染质感 &amp; 全息镀膜</span>
+            <span class="sec-title" data-i18n="secMaterial">着色器质感 &amp; 全息镀膜</span>
           </div>
           <div class="seg-row" id="styleModeGroup">
-            <button class="seg-btn active" data-val="illustrated" data-i18n="optStyleIllus">手绘纸雕 / 亚克力</button>
-            <button class="seg-btn" data-val="flat-parallax" data-i18n="optStyleFlat">纯 2.5D 纸层</button>
-            <button class="seg-btn" data-val="pbr" data-i18n="optStylePbr">轻黏土立体</button>
+            <button class="seg-btn active" data-val="anime" data-i18n="optStyleAnime">番剧护脸</button>
+            <button class="seg-btn" data-val="illustrated" data-i18n="optStyleIllus">手绘纸雕</button>
+            <button class="seg-btn" data-val="flat-parallax" data-i18n="optStyleFlat">纯 2.5D</button>
+            <button class="seg-btn" data-val="pbr" data-i18n="optStylePbr">金属 PBR</button>
           </div>
           <div class="seg-row mt-6" id="foilGrid">
             <button class="seg-btn" data-val="prism" data-i18n="optFoilPrism">幻彩全息</button>
