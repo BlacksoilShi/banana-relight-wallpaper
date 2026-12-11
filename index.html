@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>AI 模型娘 · 裸眼 3D 物理打光屏保 &amp; 锁屏壁纸馆 | banana-relight-wallpaper</title>
+    <link rel="stylesheet" href="./src/studio.css" />
+  </head>
+  <body class="ratio-full">
+    <!-- Top Floating HUD -->
+    <header class="top-hud" id="topHud">
+      <div class="hud-left">
+        <div class="brand-pill">
+          <span class="pulse-dot"></span>
+          <span>BANANA RELIGHT WALLPAPER</span>
+        </div>
+
+        <nav class="char-bar" id="charBar" aria-label="AI Model-Girl Selector"></nav>
+      </div>
+
+      <div class="hud-center">
+        <div class="ratio-bar" id="ratioBar" role="group" aria-label="Device aspect ratio">
+          <button class="ratio-btn active" data-ratio="full" data-i18n="ratioFull">全屏</button>
+          <button class="ratio-btn" data-ratio="16-9">16:9</button>
+          <button class="ratio-btn" data-ratio="21-9">21:9</button>
+          <button class="ratio-btn" data-ratio="9-19.5" data-i18n="ratioPhone">手机 9:19.5</button>
+          <button class="ratio-btn" data-ratio="4-3" data-i18n="ratioTablet">平板 4:3</button>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="lang-switch" id="langSwitch" role="group" aria-label="Language">
+          <button class="lang-btn active" data-lang="zh">中</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <button class="hud-btn" id="fullscreenBtn" title="Shortcut: F" data-i18n="btnFullscreen">⛶ 全屏屏保 (F)</button>
+        <button class="hud-btn accent" id="exportBtn" data-i18n="btnExport">⬇ 导出屏保</button>
+        <button class="hud-btn icon-only" id="drawerToggleBtn" title="Toggle Inspector">⚙</button>
+      </div>
+    </header>
+
+    <!-- Floating Character Identity Pill -->
+    <aside class="char-card" id="charCard">
+      <div class="char-card-top">
+        <span class="char-dot" id="charDot"></span>
+        <span class="char-lab" id="charLab">DeepSeek · Q版手绘</span>
+      </div>
+      <div class="char-title-row">
+        <strong id="charName">DeepSeek 娘</strong>
+        <span class="char-sub-badge" id="charTitle">蓝鲸干饭娘</span>
+      </div>
+      <p class="char-tagline" id="charTagline">蓝发呆毛鲸鱼尾 · 抱饭碗摸鱼开源王</p>
+      <button class="char-swap-btn" id="quickRatioSwapBtn">📱 切至手机锁屏 9:19.5</button>
+    </aside>
+
+    <!-- Fullscreen / Device Preview Stage -->
+    <main class="stage-viewport" id="stageViewport">
+      <div class="device-frame ratio-full" id="deviceFrame">
+        <!-- Decorative phone hardware chrome (only visible in 9:19.5 preview) -->
+        <div class="phone-chrome" aria-hidden="true">
+          <div class="phone-island"></div>
+          <div class="phone-status">
+            <span>5G</span>
+            <span>100%</span>
+          </div>
+          <div class="phone-home-bar"></div>
+        </div>
+
+        <relight-wallpaper
+          id="wallpaper"
+          src="./assets/deepseek/desktop/gbuffer_2x2.png"
+          style-mode="illustrated"
+          fit="cover"
+          overscan="1.06"
+          focal-y="0"
+          depth="0.048"
+          normal-scale="0.52"
+          light-intensity="1.05"
+          light-color="#f2f9ff"
+          rim-color="#5cd6ff"
+          metallic="0.24"
+          shadow="0.42"
+          foil="0.56"
+          foil-mode="cosmos"
+          motion-mode="cruise"
+          quality="balanced"
+          clock-mode="auto"
+          clock-layout="auto"
+          clock-scrim="0.30"
+          light-schedule="preset"
+          gyro
+        ></relight-wallpaper>
+
+        <div class="stage-badge" id="stageBadge">
+          <span id="stageStatsText">16:9 (960×540) · 60 FPS · BALANCED</span>
+        </div>
+      </div>
+
+      <!-- Subtle Fullscreen Exit Pill -->
+      <div class="fs-hint-pill" id="fsHintPill">
+        <span data-i18n="fsHint">按 ESC 或双击退出全屏 · 静止 2.5s 自动隐藏界面</span>
+        <button id="exitFsBtn" data-i18n="btnExitFs">退出全屏</button>
+      </div>
+
+      <!-- Drag-and-drop overlay -->
+      <div class="drop-overlay hidden" id="dropOverlay">
+        <div class="drop-box">
+          <div class="drop-icon">❖</div>
+          <div class="drop-title" data-i18n="dropTitle">松开加载自定义模型娘 2×2 G-Buffer</div>
+          <div class="drop-sub" data-i18n="dropSub">自动识别 16:9 横屏 / 9:16 竖屏 · 实时修复深度极性与边缘撕裂</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Collapsible Drawer -->
+    <aside class="drawer" id="drawer">
+      <div class="drawer-head">
+        <div>
+          <div class="kicker">BANANA RELIGHT WALLPAPER</div>
+          <div class="drawer-title" data-i18n="drawerTitle">模型娘屏保控制台</div>
+        </div>
+        <button class="close-drawer-btn" id="closeDrawerBtn" title="Close">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- Clock & Lockscreen Layer -->
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title" data-i18n="secClock">时钟与锁屏层 (DEPTH CLOCK)</span>
+          </div>
+          <div class="seg-row" id="clockModeGroup">
+            <button class="seg-btn active" data-val="auto" data-i18n="optAuto">自动</button>
+            <button class="seg-btn" data-val="depth" data-i18n="optDepthClock">景深遮挡</button>
+            <button class="seg-btn" data-val="top" data-i18n="optTopClock">顶层显示</button>
+            <button class="seg-btn" data-val="off" data-i18n="optOff">关闭</button>
+          </div>
+          <div class="seg-row mt-6" id="clockLayoutGroup">
+            <button class="seg-btn active" data-val="auto" data-i18n="optLayoutAuto">自动布局</button>
+            <button class="seg-btn" data-val="lockscreen" data-i18n="optLayoutLock">手机锁屏</button>
+            <button class="seg-btn" data-val="center" data-i18n="optLayoutCenter">居中</button>
+            <button class="seg-btn" data-val="corner" data-i18n="optLayoutCorner">角落</button>
+          </div>
+          <div class="slider-row mt-8">
+            <div class="slider-top"><span data-i18n="lblScrim">时钟暗角可读性 (Scrim)</span><b id="valScrim">0.30</b></div>
+            <input type="range" id="slScrim" min="0" max="1" step="0.02" value="0.30" />
+          </div>
+        </section>
+
+        <!-- Motion & Circadian Lighting -->
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title" data-i18n="secMotion">运动与天色光照</span>
+          </div>
+          <div class="seg-row" id="motionGroup">
+            <button class="seg-btn active" data-val="cruise" data-i18n="optCruise">自动巡光</button>
+            <button class="seg-btn" data-val="interactive" data-i18n="optInteractive">仅跟随</button>
+            <button class="seg-btn" data-val="still" data-i18n="optStill">静止</button>
+          </div>
+          <div class="seg-row mt-6" id="scheduleGroup">
+            <button class="seg-btn active" data-val="preset" data-i18n="optSchedPreset">角色专属光</button>
+            <button class="seg-btn" data-val="realtime" data-i18n="optSchedReal">真实时间</button>
+            <button class="seg-btn" data-val="manual-hour" data-i18n="optSchedManual">24h 预览</button>
+          </div>
+          <div class="slider-row mt-8" id="dayHourRow">
+            <div class="slider-top"><span data-i18n="lblHour">昼夜时间轴 (24h Circadian)</span><b id="valHour">18:00</b></div>
+            <input type="range" id="slHour" min="0" max="24" step="0.25" value="18" />
+          </div>
+          <div class="swatch-grid mt-8" id="lightSwatches">
+            <button class="swatch" data-key="#eef7ff" data-rim="#68c8ff">
+              <span style="background:linear-gradient(135deg,#a8e2ff,#7b7dff)"></span>
+              <small data-i18n="swAstral">星穹霓虹</small>
+            </button>
+            <button class="swatch" data-key="#fff1db" data-rim="#ff9b54">
+              <span style="background:linear-gradient(135deg,#ffe2ad,#ff7e47)"></span>
+              <small data-i18n="swAmber">琥珀流金</small>
+            </button>
+            <button class="swatch" data-key="#ecfff5" data-rim="#2ee6a6">
+              <span style="background:linear-gradient(135deg,#d2ffea,#12c789)"></span>
+              <small data-i18n="swJade">量子翠环</small>
+            </button>
+            <button class="swatch" data-key="#e6f5ff" data-rim="#3898ff">
+              <span style="background:linear-gradient(135deg,#b5e4ff,#246dff)"></span>
+              <small data-i18n="swAbyss">沧渊深蓝</small>
+            </button>
+          </div>
+        </section>
+
+        <!-- Quality & Power Tier -->
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title" data-i18n="secQuality">画质与功耗档位</span>
+            <span class="mini-stat" id="drawerStats">BALANCED · POM 16+5</span>
+          </div>
+          <div class="seg-row" id="qualityGroup">
+            <button class="seg-btn" data-val="high" data-i18n="optHigh">极致</button>
+            <button class="seg-btn active" data-val="balanced" data-i18n="optBalanced">均衡</button>
+            <button class="seg-btn" data-val="eco" data-i18n="optEco">低功耗 Eco</button>
+          </div>
+        </section>
+
+        <!-- Material & Framing -->
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title" data-i18n="secMaterial">手绘渲染质感 &amp; 全息镀膜</span>
+          </div>
+          <div class="seg-row" id="styleModeGroup">
+            <button class="seg-btn active" data-val="illustrated" data-i18n="optStyleIllus">手绘纸雕 / 亚克力</button>
+            <button class="seg-btn" data-val="flat-parallax" data-i18n="optStyleFlat">纯 2.5D 纸层</button>
+            <button class="seg-btn" data-val="pbr" data-i18n="optStylePbr">轻黏土立体</button>
+          </div>
+          <div class="seg-row mt-6" id="foilGrid">
+            <button class="seg-btn" data-val="prism" data-i18n="optFoilPrism">幻彩全息</button>
+            <button class="seg-btn active" data-val="cosmos" data-i18n="optFoilCosmos">星尘碎闪</button>
+            <button class="seg-btn" data-val="gold" data-i18n="optFoilGold">鎏金浮雕</button>
+            <button class="seg-btn" data-val="pbr" data-i18n="optFoilOff">无镀膜</button>
+          </div>
+          <div class="seg-row mt-6" id="fitGroup">
+            <button class="seg-btn active" data-val="cover" data-i18n="optFitCover">铺满裁切 Cover</button>
+            <button class="seg-btn" data-val="contain" data-i18n="optFitContain">完整留边 Contain</button>
+          </div>
+
+          <div class="sliders-stack mt-8">
+            <div class="slider-row">
+              <div class="slider-top"><span data-i18n="lblDepth">裸眼 3D 纵深 (POM Depth)</span><b id="valDepth">0.048</b></div>
+              <input type="range" id="slDepth" min="0" max="0.10" step="0.002" value="0.048" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-top"><span data-i18n="lblNormal">柔和纸雕凹凸 (Normal)</span><b id="valNormal">0.52</b></div>
+              <input type="range" id="slNormal" min="0" max="2.0" step="0.02" value="0.52" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-top"><span data-i18n="lblMetal">纸面柔光反射 (Sheen)</span><b id="valMetal">0.24</b></div>
+              <input type="range" id="slMetal" min="0" max="1.2" step="0.02" value="0.24" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-top"><span data-i18n="lblFoil">亚克力斜扫 / 星闪 (Foil)</span><b id="valFoil">0.56</b></div>
+              <input type="range" id="slFoil" min="0" max="1.4" step="0.02" value="0.56" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-top"><span data-i18n="lblOverscan">防边缘撕裂缩放 (Overscan)</span><b id="valOverscan">1.06×</b></div>
+              <input type="range" id="slOverscan" min="1.00" max="1.20" step="0.01" value="1.06" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-top"><span data-i18n="lblFocalY">画面上下焦点偏移 (Focal Y)</span><b id="valFocalY">0.00</b></div>
+              <input type="range" id="slFocalY" min="-0.20" max="0.20" step="0.01" value="0.00" />
+            </div>
+          </div>
+        </section>
+
+        <!-- X-Ray Debug Views -->
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title" data-i18n="secXray">X-RAY 调试通道</span>
+          </div>
+          <div class="debug-grid" id="debugGroup">
+            <button class="seg-btn active" data-val="final" data-i18n="dbgFinal">3D 成品</button>
+            <button class="seg-btn" data-val="albedo" data-i18n="dbgAlbedo">2D 原图</button>
+            <button class="seg-btn" data-val="clay" data-i18n="dbgClay">白模打光</button>
+            <button class="seg-btn" data-val="quad" data-i18n="dbgQuad">2×2 原表</button>
+            <button class="seg-btn" data-val="depth">Depth</button>
+            <button class="seg-btn" data-val="normal">Normal</button>
+            <button class="seg-btn" data-val="mask">Mask</button>
+          </div>
+        </section>
+
+        <!-- Custom Upload + Prompts + Mobile Gyro -->
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title" data-i18n="secCustom">自制新模型娘 &amp; 实用工具</span>
+            <button class="text-link" id="openPromptBtn" data-i18n="btnOpenPrompt">复制模型娘咒语</button>
+          </div>
+          <label class="upload-drop-btn">
+            <span data-i18n="btnUpload">＋ 导入本地模型娘 2×2 图（支持拖放）</span>
+            <input type="file" id="fileInput" accept="image/*" hidden />
+          </label>
+          <div class="action-row mt-8">
+            <button class="ghost-btn" id="awakenBtn" data-i18n="btnAwaken">✦ 觉醒动画</button>
+            <button class="ghost-btn" id="gyroBtn" data-i18n="btnGyro">📱 陀螺仪</button>
+            <button class="ghost-btn" id="resetBtn" data-i18n="btnReset">↺ 重置</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Export Screensaver Modal -->
+    <div class="modal-backdrop hidden" id="exportModal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="exportModalTitle">导出独立全屏屏保</h3>
+          <button class="icon-btn" data-close="exportModal">✕</button>
+        </div>
+        <p class="modal-desc" id="exportModalDesc">
+          单文件离线 HTML 内嵌 G-Buffer 贴图与零依赖 WebGL 着色器。推荐导出「双端自适应版」：电脑横屏自动载入 16:9 宽屏画幅，手机竖屏自动切换 9:16 锁屏构图与景深时钟！
+        </p>
+
+        <div class="modal-actions">
+          <button class="primary-btn" id="downloadHtmlBtn">⬇ 下载当前视角离线 HTML</button>
+          <button class="primary-btn dual-btn" id="downloadDualHtmlBtn">⬇ 下载电脑+手机双端自适应 HTML</button>
+          <button class="secondary-btn" id="downloadWeJsonBtn" data-i18n="btnWeJson">⬇ 下载 Wallpaper Engine project.json</button>
+        </div>
+
+        <div class="platform-grid">
+          <div class="platform-card">
+            <strong data-i18n="platWinTitle">Windows 桌面壁纸 / 屏保</strong>
+            <p data-i18n-html="platWinDesc">将导出的 HTML（重命名为 <code>index.html</code>）与 <code>project.json</code> 放入同一文件夹，拖入 <b>Wallpaper Engine</b> 或 <b>Lively Wallpaper</b>。</p>
+          </div>
+          <div class="platform-card">
+            <strong data-i18n="platMacTitle">macOS 壁纸 / 屏保</strong>
+            <p data-i18n-html="platMacDesc">壁纸用 <b>Plash</b> 加载 HTML；系统屏保用开源 <b>WebViewScreenSaver</b> 指向该文件即可。</p>
+          </div>
+          <div class="platform-card">
+            <strong data-i18n="platAndTitle">Android 手机锁屏 / 壁纸</strong>
+            <p data-i18n-html="platAndDesc">手机浏览器全屏即可体验陀螺仪，或套入 <code>WallpaperService</code> 设为动态锁屏与壁纸。</p>
+          </div>
+          <div class="platform-card">
+            <strong data-i18n="platIosTitle">iOS 桌搭摆件时钟</strong>
+            <p data-i18n-html="platIosDesc">Safari 打开 HTML → 分享 → <b>添加到主屏幕</b>，开启陀螺仪即可横竖自适应作充电屏保时钟。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prompt Playbook Modal -->
+    <div class="modal-backdrop hidden" id="promptModal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 data-i18n="promptTitle">各家模型娘 · 2×2 G-Buffer 咒语模板</h3>
+          <button class="icon-btn" data-close="promptModal">✕</button>
+        </div>
+        <div class="tab-row" id="promptTabs">
+          <button class="tab-btn active" data-ptab="desktop" data-i18n="ptabDesktop">桌面横屏 16:9 模板</button>
+          <button class="tab-btn" data-ptab="mobile" data-i18n="ptabMobile">手机锁屏 9:16 模板</button>
+          <button class="tab-btn" data-ptab="extra" data-i18n="ptabExtra">Qwen / Kimi / Grok 娘配方</button>
+        </div>
+        <pre class="prompt-pre" id="promptText"></pre>
+        <div class="modal-actions">
+          <button class="primary-btn" id="copyPromptBtn" data-i18n="btnCopyPrompt">📋 复制当前 Prompt</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast hidden" id="toast"></div>
+
+    <script type="module" src="./src/relight-wallpaper.js"></script>
+    <script type="module" src="./src/studio.js"></script>
+  </body>
+</html>

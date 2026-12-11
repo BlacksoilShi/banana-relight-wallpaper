@@ -1,0 +1,19 @@
+{
+  "name": "banana-relight-wallpaper",
+  "version": "1.0.0",
+  "description": "Single-image Gemini Nano Banana 3 2x2 G-Buffer to naked-eye 3D POM parallax screensaver & iOS-style Depth Clock live wallpaper engine (<relight-wallpaper>) featuring Q-version hand-drawn AI Model-Girls + Agent Skill.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlacksoilShi/banana-relight-wallpaper.git"
+  },
+  "homepage": "https://potebo.com/skills/banana-relight-wallpaper/",
+  "scripts": {
+    "process": "node scripts/process-gbuffer.mjs",
+    "serve": "python3 -m http.server 5180"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}
